@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAKSHA-VMS working model</title>
+<meta name="description" content="A working model of a night-time road hazard alert network. Drivers report hazards from a phone app, a control centre verifies them and sets a severity tier, and LED variable message signs at toll gates and geofenced phone alerts update live across devices. Dark asphalt look with amber dot-matrix signs; also known as a VMS simulator, traffic alert system or smart highway demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Doto:wght@800;900&family=Noto+Sans+Tamil:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141618;--panel:#1E2124;--panel2:#272B2F;--line:#33383D;--ink:#F1F2EE;--mute:#A9AEB3;--acc:#F5C400;--cau:#FFE27A;--war:#FF9F1C;--cri:#FF4D3D;--ok:#5FD68A;--led:#FFB000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h2{font-size:20px;font-weight:800}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel2);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);color:#161400;font-weight:800}
+.ghost{background:transparent;border:1.5px solid var(--line)}
+.danger{background:transparent;border:1.5px solid #6B2A24;color:#FF8F84}
+select,input[type=number],input[type=text]{background:var(--panel2);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px}
+label{font-size:14px;color:var(--mute)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;margin-right:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600}
+nav a[aria-current=page]{background:var(--panel2);color:var(--ink)}
+.sync{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block;flex:none}
+main{padding-block:20px 60px}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--panel);border-radius:16px;padding:18px}
+.grid{display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi b{display:block;font-size:34px;font-weight:800;line-height:1.1}
+.kpi span{font-size:14px;color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;align-items:start}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:800;letter-spacing:.02em;color:#151200}
+.t-caution{background:var(--cau)}.t-warning{background:var(--war)}.t-critical{background:var(--cri);color:#1C0400}
+.t-none{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{width:100%;text-align:left;display:grid;gap:3px;padding:12px 14px;background:var(--panel2);border:1.5px solid transparent;border-radius:12px}
+.item[aria-pressed=true]{border-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sp{justify-content:space-between}
+.mute{color:var(--mute);font-size:14px}
+.st-live{color:var(--ok)}.st-verified{color:#8FC3FF}.st-reported{color:var(--war)}.st-cleared{color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed=true]{outline:2px solid var(--ink)}
+.checks label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;background:var(--panel2);border-radius:10px;color:var(--ink);font-size:15px;cursor:pointer}
+.checks input{width:18px;height:18px;accent-color:var(--acc)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+.form div{display:grid;gap:4px}
+svg.map{width:100%;height:150px;display:block}
+.led{background:#050505;border-radius:6px;container-type:inline-size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;text-align:center;padding:4cqi 2cqi;position:relative;overflow:hidden;min-height:180px}
+.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 55%,rgba(0,0,0,.45) 57%) 0 0/4px 4px}
+.led div{font-family:Doto,"Space Mono",monospace;font-weight:900;font-size:5.4cqi;line-height:1.1;white-space:nowrap;letter-spacing:.03em}
+.led .ta{font-family:"Noto Sans Tamil",sans-serif;font-weight:600;font-size:3.6cqi}
+.housing{background:#2A2F35;border-radius:12px;padding:12px}
+.mini .led{min-height:110px}
+.drive{display:grid;gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);align-items:start}
+@media(max-width:900px){.drive{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:56px;font-weight:800;line-height:1}
+.scene{position:relative;border-radius:18px;overflow:hidden;background:#05070A;aspect-ratio:16/10;max-height:74vh;width:100%}
+@media(max-width:600px){.scene{aspect-ratio:4/5}}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;display:grid;gap:2px;padding:10px 14px;border-radius:12px;background:rgba(10,12,14,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hud .n{font-family:Doto,"Space Mono",monospace;font-weight:900;line-height:1;color:#FFB000;text-shadow:0 0 10px #FFB00088}
+.alert{position:absolute;left:12px;right:12px;top:12px;z-index:3;display:none;flex-direction:column;gap:8px;padding:16px 18px;border-radius:16px;background:rgba(60,8,4,.92);border:2px solid var(--cri);box-shadow:0 0 40px rgba(255,77,61,.45)}
+.alert.on{display:flex}
+.alert.warning{background:rgba(58,30,4,.92);border-color:var(--war);box-shadow:0 0 40px rgba(255,159,28,.4)}.alert.caution{background:rgba(50,42,4,.92);border-color:var(--cau);box-shadow:none}
+.alert .big{font-family:Doto,"Space Mono",monospace;font-weight:900}
+.bscene{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(120% 60% at 50% 100%,#2A2112 0,transparent 60%),linear-gradient(#030507,#0E141C 58%,#0A0B0C 58%);padding:5% 6% 0;container-type:inline-size}
+.bscene:fullscreen{display:flex;flex-direction:column;justify-content:center;border-radius:0}
+.posts{display:flex;justify-content:space-between;padding:0 4%;position:relative;z-index:1}
+.posts i{width:2.4%;height:22cqi;background:linear-gradient(90deg,#22272D,#4A5159,#22272D)}
+.road{position:absolute;left:0;right:0;bottom:0;height:24cqi;background:#18191B;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
+.road::after{content:"";position:absolute;left:49.6%;width:.8%;top:0;bottom:0;background:repeating-linear-gradient(#E9E6D6 0 14%,transparent 14% 30%)}
+.kpi b{font-family:Doto,"Space Mono",monospace;font-weight:900;color:#FFB000;text-shadow:0 0 12px #FFB00066;font-size:44px}
+.pulse{animation:pul 1.1s ease-in-out infinite}@keyframes pul{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;display:grid;gap:8px;width:min(92vw,460px)}
+.toast div{background:#2D3237;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.warnspeed{background:var(--cri);color:#1C0400;font-weight:800;border-radius:12px;padding:12px 14px;display:none}
+.warnspeed.on{display:block;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.warnspeed.on{animation:none}}
+.feed div{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed div:last-child{border:0}
+.how ol{padding-left:20px;margin:8px 0 0}.how li{margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:600px){header.top{position:static}.bar{gap:6px 10px}nav a{padding:8px 10px;font-size:15px}.brand{font-size:17px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 4 8v8c0 7 5.2 11.6 12 13 6.8-1.4 12-6 12-13V8L16 3z" fill="#F5C400"/><path d="M16 10v7" stroke="#141618" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="21.5" r="1.8" fill="#141618"/></svg>RAKSHA-VMS</div>
+  <nav aria-label="Views"><a href="#control">Control centre</a><a href="#board">VMS board</a><a href="#driver">Driver app</a><a href="#how">How to demo</a></nav>
+  <div class="sync" id="sync"><span class="dot"></span><span>Connecting…</span></div>
+</div></header>
+
+<main class="wrap">
+
+<section class="view" id="v-control" aria-labelledby="h-control">
+  <div class="grid">
+    <div class="row sp"><h1 id="h-control" style="font-size:32px;font-weight:800">Control centre</h1>
+      <div class="row"><label class="row" style="color:var(--ink);font-size:15px"><input type="checkbox" id="autopub" style="width:20px;height:20px;accent-color:var(--acc)"> Auto-publish verified hazards</label></div></div>
+    <div class="kpis">
+      <div class="card kpi"><b id="k-live">0</b><span>Live alerts</span></div>
+      <div class="card kpi"><b id="k-wait" style="color:var(--war)">0</b><span>Awaiting action</span></div>
+      <div class="card kpi"><b id="k-veh">0</b><span>Vehicles on the road now</span></div>
+      <div class="card kpi"><b id="k-del">0</b><span>Alerts delivered to drivers</span></div>
+    </div>
+    <div class="card"><div class="row sp" style="margin-bottom:6px"><h2>NH-45 demo stretch · live</h2><span class="mute">Shaded bars are each alert's geofence</span></div><svg class="map" id="map-c" role="img" aria-label="Live route map"></svg></div>
+    <div class="cols">
+      <div class="grid">
+        <div class="card"><h2 style="margin-bottom:12px">Hazards</h2><div class="list" id="hlist"></div></div>
+        <div class="card"><h2>Add official data</h2><p class="mute" style="margin:4px 0 12px">Permits, police notices, toll kiosk staff or a CCTV sensor.</p>
+          <form id="addf" class="form">
+            <div><label for="a-src">Source</label><select id="a-src"><option value="permit">Municipal permit</option><option value="police">Police event permit</option><option value="kiosk">Toll kiosk staff</option><option value="sensor">CCTV / IoT sensor</option></select></div>
+            <div><label for="a-type">Hazard</label><select id="a-type"></select></div>
+            <div><label for="a-km">At km (0–60)</label><input id="a-km" type="number" min="1" max="59" step="0.1" value="26"></div>
+            <div><label class="row" style="min-height:44px;color:var(--ink)"><input id="a-unlit" type="checkbox" checked style="width:20px;height:20px;accent-color:var(--acc)"> Unlit at night</label></div>
+            <button class="pri" type="submit">Add hazard</button>
+          </form></div>
+        <div class="card"><h2>Demo data</h2><p class="mute" style="margin:4px 0 12px">Load a ready-made night scenario, or wipe everything to start clean.</p>
+          <div class="row"><button class="ghost" id="seed" type="button">Load demo scenario</button><button class="danger" id="wipe" type="button">Clear everything</button></div></div>
+      </div>
+      <div class="grid">
+        <div class="card" id="detail"><p class="mute">Select a hazard to verify, tier and publish it.</p></div>
+        <div class="card"><div class="row sp"><h2>FM bulletin</h2><button class="ghost" id="fmplay" type="button">Play bulletin</button></div><p id="fmtext" style="margin:10px 0 0"></p></div>
+        <div class="card"><h2>Activity</h2><div class="feed" id="feed" style="margin-top:6px"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-board" aria-labelledby="h-board">
+  <div class="grid">
+    <div class="row sp"><h1 id="h-board" style="font-size:32px;font-weight:800">VMS board</h1>
+      <div class="row"><label for="gsel" class="sr">Gantry</label><select id="gsel"></select><button class="ghost" id="fs" type="button">Full screen</button></div></div>
+    <div id="boardwrap" class="bscene"><div class="road" aria-hidden="true"></div><div class="housing" style="position:relative;z-index:2;box-shadow:0 20px 60px rgba(255,176,0,.12)"><div class="led" id="board" style="min-height:26cqi"></div></div><div class="posts" aria-hidden="true"><i></i><i></i></div></div>
+    <p class="mute" id="boardcap"></p>
+  </div>
+</section>
+
+<section class="view" id="v-driver" aria-labelledby="h-driver">
+  <div class="row sp" style="margin-bottom:14px"><div><h1 id="h-driver" style="font-size:32px;font-weight:800">Driver app</h1><div class="mute" id="plate"></div></div>
+    <label class="row" style="color:var(--ink);font-size:15px"><input type="checkbox" id="voice" checked style="width:20px;height:20px;accent-color:var(--acc)"> Voice alerts</label></div>
+  <div class="drive">
+  <div class="grid" style="gap:14px">
+    <div class="scene" id="scenebox">
+      <canvas id="scene" role="img" aria-label="Night dashcam view of the highway ahead, with VMS gantries and roadworks appearing as you drive"></canvas>
+      <div class="hud" style="left:12px;bottom:12px"><span class="n" id="spd" style="font-size:52px">80</span><span class="mute" style="font-size:13px">km/h</span></div>
+      <div class="hud" style="right:12px;bottom:12px;text-align:right"><span class="n" id="pos" style="font-size:30px">km 0.0</span><span class="mute" style="font-size:13px">of 60 · Trichy → Chennai</span></div>
+      <div class="alert" id="alert" role="alertdialog" aria-labelledby="al-t">
+        <div class="row" style="gap:10px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="al-ic" class="pulse"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17.5v.01"/></svg><div style="flex:1"><div style="font-weight:800;letter-spacing:.06em" id="al-tier"></div><div class="mute" id="al-src" style="font-size:13px"></div></div><div><span class="big" id="al-d" style="font-size:46px">0</span><span style="font-weight:800"> km</span></div></div>
+        <h2 id="al-t" style="font-size:22px"></h2>
+        <div><b id="al-adv" style="font-size:17px"></b> <span class="mute" id="al-now"></span></div>
+        <div class="row"><button class="pri" id="al-slow" type="button" style="flex:1">Slow down now</button><button class="ghost" id="al-ok" type="button">Dismiss</button></div>
+      </div>
+    </div>
+    <svg class="map" id="map-d" style="height:110px" role="img" aria-label="Your position on the route"></svg>
+  </div>
+  <div class="grid" style="gap:14px">
+    <div class="warnspeed" id="warnspeed"></div>
+    <div class="card" id="ahead"></div>
+    <div class="card grid" style="gap:10px">
+      <div class="row"><button class="pri" id="go" type="button" style="flex:1">Start driving</button><button class="ghost" id="restart" type="button">Restart trip</button></div>
+      <div><label for="speed">Speed: <span id="speedv">80</span> km/h</label><input id="speed" type="range" min="20" max="120" step="5" value="80"></div>
+      <div><label for="warp">Simulation speed</label><select id="warp" style="width:100%"><option value="1">Real time</option><option value="10" selected>10× faster</option><option value="30">30× faster</option></select></div>
+      <p class="note" style="margin:0">Your car drives a simulated 60 km route. Reports, alerts and boards are live across every device.</p>
+    </div>
+    <div class="card"><div class="row sp"><h2>Report a hazard</h2></div>
+      <form id="repf" class="grid" style="gap:10px;margin-top:10px">
+        <div class="seg" id="rtypes" role="group" aria-label="Hazard type"></div>
+        <label class="row" style="color:var(--ink);font-size:15px;min-height:44px"><input type="checkbox" id="r-unlit" checked style="width:20px;height:20px;accent-color:var(--acc)"> The area is dark / unlit</label>
+        <button class="pri" type="submit">Send report from my position</button>
+      </form></div>
+  </div>
+  </div>
+</section>
+
+<section class="view how" id="v-how" aria-labelledby="h-how">
+  <div class="grid" style="max-width:760px">
+    <h1 id="h-how" style="font-size:32px;font-weight:800">How to run the demo</h1>
+    <div class="card"><h2>Set up three screens</h2><ol>
+      <li>Laptop: open <b>Control centre</b>.</li>
+      <li>TV or second screen: open <b>VMS board</b>, pick a gantry, press Full screen.</li>
+      <li>Phone: open this same link and go to <b>Driver app</b>. Everyone with the link sees the same live data.</li></ol></div>
+    <div class="card"><h2>Run the story</h2><ol>
+      <li>In Control centre press <b>Load demo scenario</b>: three live hazards appear and the boards light up.</li>
+      <li>On the phone press <b>Start driving</b>. As the car enters a geofence it gets a full-screen alert with a voice warning; passing a gantry shows what that board said.</li>
+      <li>From the phone, <b>report a hazard</b>. One driver report waits for verification; a second report of the same hazard, or a toll kiosk entry, verifies it automatically.</li>
+      <li>In Control centre the severity engine suggests a tier (hazard type, darkness, how many sources agree). Change it, pick channels, press <b>Publish</b>: the board and approaching drivers update within seconds.</li>
+      <li><b>Clear</b> the hazard once the road is safe; boards go back to their idle message.</li></ol></div>
+    <div class="card"><h2>Rules in this model</h2><ol>
+      <li>Severity score = hazard base (1–3) + 1 if unlit + 1 if two or more kinds of source agree. 4+ Critical, 3 Warning, else Caution.</li>
+      <li>Critical: boards + phones within 10 km (advise 40 km/h) + FM. Warning: boards + phones within 6 km (50 km/h) + FM. Caution: boards within 3 km only (60 km/h).</li>
+      <li>A board shows live hazards up to 25 km ahead of it, most severe first, rotating every 6 seconds.</li></ol></div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LEN = 60;
+const GANTRIES = [
+  { id: 'g1', name: 'Toll plaza 1 · km 4', km: 4 },
+  { id: 'g2', name: 'Gantry · km 20', km: 20 },
+  { id: 'g3', name: 'Toll plaza 2 · km 36', km: 36 },
+  { id: 'g4', name: 'Gantry · km 50', km: 50 }
+];
+const TYPES = {
+  construction: { label: 'Construction zone', base: 2, vms: 'CONSTRUCTION', act: 'MERGE LEFT' },
+  closure: { label: 'Road closed', base: 3, vms: 'ROAD CLOSED', act: 'FOLLOW DIVERSION' },
+  crowd: { label: 'Crowd / rally on road', base: 3, vms: 'CROWD ON ROAD', act: 'WATCH FOR PEOPLE' },
+  accident: { label: 'Accident', base: 3, vms: 'ACCIDENT', act: 'MERGE LEFT' },
+  debris: { label: 'Debris on road', base: 2, vms: 'DEBRIS ON ROAD', act: 'KEEP RIGHT' },
+  animal: { label: 'Animals on road', base: 2, vms: 'ANIMALS ON ROAD', act: 'USE HORN · SLOW' },
+  stalled: { label: 'Stalled vehicle', base: 1, vms: 'STALLED VEHICLE', act: 'KEEP RIGHT' }
+};
+const TIERS = {
+  caution: { name: 'Caution', rank: 1, r: 3, adv: 60, col: '#FFE27A', ta: 'கவனமாக செல்லவும்' },
+  warning: { name: 'Warning', rank: 2, r: 6, adv: 50, col: '#FF9F1C', ta: 'மெதுவாக செல்லவும்' },
+  critical: { name: 'Critical', rank: 3, r: 10, adv: 40, col: '#FF4D3D', ta: 'வேகத்தைக் குறைக்கவும்' }
+};
+const SRC = { permit: 'Municipal permit', police: 'Police event permit', kiosk: 'Toll kiosk staff', sensor: 'CCTV / IoT sensor', app: 'Driver app report' };
+const OFFICIAL = ['permit', 'police', 'kiosk', 'sensor'];
+
+const S = { hazards: new Map(), vehicles: new Map(), deliveries: [], config: { autoPublish: true }, sel: null, gantry: 'g1', mode: 'connecting', readonly: false };
+let db = null;
+
+/* ---------- severity engine + data fusion ---------- */
+function suggest(h) {
+  const t = TYPES[h.type] || TYPES.debris;
+  const kinds = new Set((h.sources || []).map((s) => s.kind));
+  const apps = (h.sources || []).filter((s) => s.kind === 'app').length;
+  let score = t.base; const why = [t.label + ' +' + t.base];
+  if (h.unlit) { score += 1; why.push('unlit at night +1'); }
+  if (kinds.size >= 2 || apps >= 3) { score += 1; why.push('sources agree +1'); }
+  const tier = score >= 4 ? 'critical' : score >= 3 ? 'warning' : 'caution';
+  return { tier, score, why };
+}
+const tierOf = (h) => h.tier || suggest(h).tier;
+const isVerified = (h) => h.manualVerify || (h.sources || []).some((s) => OFFICIAL.includes(s.kind)) || (h.sources || []).filter((s) => s.kind === 'app').length >= 2;
+const defCh = (tier) => ({ vms: true, app: tier !== 'caution', fm: tier !== 'caution' });
+function settle(h) {
+  if (h.status === 'cleared' || h.status === 'live') return h;
+  h.status = isVerified(h) ? 'verified' : 'reported';
+  if (h.status === 'verified' && S.config.autoPublish) { h.status = 'live'; h.liveAt = Date.now(); h.ch = h.ch || defCh(tierOf(h)); }
+  return h;
+}
+function boardLines(h, fromKm) {
+  const t = TYPES[h.type] || TYPES.debris, tier = tierOf(h), T = TIERS[tier];
+  const d = Math.max(0, h.km - fromKm);
+  const dist = d < 1 ? Math.round(d * 1000 / 100) * 100 + ' M' : Math.round(d) + ' KM';
+  return [
+    { text: t.vms + ' ' + dist + ' AHEAD', col: '#FFB000' },
+    { text: tier === 'caution' ? 'DRIVE WITH CARE' : 'REDUCE SPEED · ' + T.adv + ' KM/H', col: T.col },
+    { text: tier === 'caution' ? (h.unlit ? 'UNLIT AREA · DIP BEAM' : 'NIGHT WORKS') : '>> ' + t.act + ' >>', col: '#FFB000' },
+    { text: T.ta, col: T.col, ta: true }
+  ];
+}
+const liveList = () => [...S.hazards.values()].filter((h) => h.status === 'live');
+function boardFor(g) {
+  return liveList().filter((h) => h.ch?.vms !== false && h.km > g.km && h.km - g.km <= 25)
+    .sort((a, b) => TIERS[tierOf(b)].rank - TIERS[tierOf(a)].rank || a.km - b.km);
+}
+
+/* ---------- store ---------- */
+function setSync(text, col) { $('sync').innerHTML = '<span class="dot" style="background:' + col + '"></span><span>' + esc(text) + '</span>'; }
+function fail(e) {
+  if (e && e.code === 'invalid_argument') { S.readonly = true; toast('This copy cannot save changes.'); }
+  else if (e && e.code === 'quota_exceeded') toast('Storage is full: press Clear everything in Control centre.');
+  else toast('Could not save: ' + (e?.message || 'try again'));
+}
+let API = false, lastWrite = 0;
+function applyLocal(col, id, data) {
+  if (col === 'hazards') S.hazards.set(id, { id, ...data });
+  else if (col === 'vehicles') S.vehicles.set(id, { id, ...data });
+  else if (col === 'deliveries' && !S.deliveries.some((d) => d.id === id)) S.deliveries.unshift({ id, ...data });
+  else if (col === 'config') S.config = { autoPublish: true, ...data };
+}
+async function post(body) {
+  const r = await fetch('/api/db', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { let m = 'HTTP ' + r.status; try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); }
+  lastWrite = Date.now();
+}
+async function put(col, id, data) {
+  applyLocal(col, id, data); lastWrite = Date.now(); renderAll();
+  if (API) { try { await post({ op: 'put', col, id, data }); } catch (e) { fail(e); } }
+}
+async function del(col, id) {
+  S.hazards.delete(id); S.vehicles.delete(id); S.deliveries = S.deliveries.filter((d) => d.id !== id); lastWrite = Date.now(); renderAll();
+  if (API) { try { await post({ op: 'del', col, id }); } catch (e) { fail(e); } }
+}
+const strip = (o) => { const { id, ...rest } = o; return rest; };
+const saveHazard = (h) => put('hazards', h.id, strip({ ...h, updatedAt: Date.now() }));
+const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+async function pull() {
+  const t0 = Date.now();
+  try {
+    const r = await fetch('/api/db', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if (!API) { API = true; }
+    setSync(d.storage === 'redis' ? 'Live · synced' : 'Live · temporary server memory', d.storage === 'redis' ? '#5FD68A' : '#FF9F1C');
+    if (t0 < lastWrite + 300) return;
+    const m = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [k, { id: k, ...v }]));
+    S.hazards = m(d.hazards); S.vehicles = m(d.vehicles);
+    S.deliveries = [...m(d.deliveries).values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 300);
+    if (d.config && typeof d.config.autoPublish === 'boolean') { S.config = { ...S.config, ...d.config }; $('autopub').checked = S.config.autoPublish; }
+    renderAll();
+  } catch (e) {
+    if (API) setSync('Connection lost · retrying', '#FF4D3D'); else local();
+  }
+}
+async function connect() {
+  setSync('Connecting…', '#F5C400');
+  await pull();
+  const loop = async () => { await pull(); setTimeout(loop, document.hidden ? 5000 : 1200); };
+  if (API) setTimeout(loop, 1200);
+}
+function local() { S.mode = 'local'; setSync('Offline model · this browser only', '#A9AEB3'); renderAll(); }
+
+/* ---------- map ---------- */
+function drawMap(svg, focus) {
+  const w = svg.clientWidth || 600, h = svg.clientHeight || 150, p = 24, y = h * 0.55;
+  const X = (km) => p + (km / LEN) * (w - 2 * p);
+  let o = '<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="10" fill="#17191B"/>';
+  o += '<line x1="' + X(0) + '" y1="' + y + '" x2="' + X(LEN) + '" y2="' + y + '" stroke="#3A3F44" stroke-width="14" stroke-linecap="round"/>';
+  o += '<line x1="' + X(0) + '" y1="' + y + '" x2="' + X(LEN) + '" y2="' + y + '" stroke="#F1F2EE" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="6 8"/>';
+  for (let k = 0; k <= LEN; k += 10) o += '<text x="' + X(k) + '" y="' + (h - 6) + '" fill="#A9AEB3" font-size="11" text-anchor="middle">' + k + ' km</text>';
+  for (const h2 of S.hazards.values()) {
+    if (h2.status !== 'live') continue;
+    const T = TIERS[tierOf(h2)];
+    o += '<rect x="' + X(Math.max(0, h2.km - T.r)) + '" y="' + (y - 7) + '" width="' + (X(h2.km) - X(Math.max(0, h2.km - T.r))) + '" height="14" fill="' + T.col + '" fill-opacity=".28"/>';
+  }
+  for (const g of GANTRIES) o += '<rect x="' + (X(g.km) - 3) + '" y="' + (y - 26) + '" width="6" height="20" fill="#F5C400"/><text x="' + X(g.km) + '" y="' + (y - 31) + '" fill="#F5C400" font-size="10" font-weight="700" text-anchor="middle">VMS</text>';
+  o += '<text x="' + X(0) + '" y="16" fill="#F1F2EE" font-size="12" font-weight="700">Trichy</text><text x="' + X(LEN) + '" y="16" fill="#F1F2EE" font-size="12" font-weight="700" text-anchor="end">Chennai →</text>';
+  const fid = 'gl-' + svg.id;
+  o = '<defs><filter id="' + fid + '" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' + o;
+  for (const h2 of S.hazards.values()) {
+    if (h2.status === 'cleared') continue;
+    const live = h2.status === 'live', t2 = tierOf(h2), col = live ? TIERS[t2].col : '#8A9096', x = X(h2.km);
+    o += '<path' + (live && t2 === 'critical' ? ' class="pulse"' : '') + ' filter="url(#' + fid + ')" d="M' + x + ' ' + (y + 10) + ' l-8 14 h16 z" fill="' + col + '"' + (live ? '' : ' fill-opacity=".6"') + '/>';
+  }
+  const now = Date.now();
+  for (const v of S.vehicles.values()) {
+    if (now - (v.at || 0) > 20000) continue;
+    const me = v.id === focus, x = X(Math.min(LEN, v.km || 0));
+    o += '<circle cx="' + x + '" cy="' + y + '" r="' + (me ? 8 : 6) + '" fill="' + (me ? '#5FD68A' : '#8FC3FF') + '" stroke="#141618" stroke-width="2"/>';
+    if (me || focus == null) o += '<text x="' + x + '" y="' + (y - 14) + '" fill="#F1F2EE" font-size="10" text-anchor="middle">' + esc(me ? 'You' : v.plate) + '</text>';
+  }
+  if (focus && !S.vehicles.has(focus)) { const x = X(D.km); o += '<circle cx="' + x + '" cy="' + y + '" r="8" fill="#5FD68A" stroke="#141618" stroke-width="2"/>'; }
+  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  svg.innerHTML = o;
+}
+
+/* ---------- control ---------- */
+function renderControl() {
+  const all = [...S.hazards.values()];
+  const live = all.filter((h) => h.status === 'live');
+  $('k-live').textContent = live.length;
+  $('k-wait').textContent = all.filter((h) => h.status === 'reported' || h.status === 'verified').length;
+  $('k-veh').textContent = [...S.vehicles.values()].filter((v) => Date.now() - (v.at || 0) < 20000).length;
+  $('k-del').textContent = S.deliveries.length;
+  drawMap($('map-c'), null);
+  const order = { reported: 0, verified: 1, live: 2, cleared: 3 };
+  const sorted = all.sort((a, b) => order[a.status] - order[b.status] || (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('hlist').innerHTML = sorted.length ? sorted.map((h) => {
+    const t = tierOf(h), st = { reported: 'Needs verification', verified: 'Verified · ready to publish', live: 'Live on ' + chText(h), cleared: 'Cleared' }[h.status];
+    return '<button type="button" class="item" data-h="' + esc(h.id) + '" aria-pressed="' + (h.id === S.sel) + '"><span class="row sp"><span class="chip t-' + (h.status === 'live' ? t : 'none') + '">' + esc(TIERS[t].name.toUpperCase()) + '</span><span class="mute">km ' + Number(h.km).toFixed(1) + ' · ' + time(h.createdAt) + '</span></span><b>' + esc(TYPES[h.type]?.label || h.type) + (h.unlit ? ' · unlit' : '') + '</b><span class="st-' + esc(h.status) + '" style="font-size:14px;font-weight:600">' + esc(st) + '</span></button>';
+  }).join('') : '<p class="mute">No hazards yet. Add official data below, report one from the Driver app, or load the demo scenario.</p>';
+  renderDetail();
+  const fm = live.filter((h) => h.ch?.fm);
+  $('fmtext').textContent = fm.length ? 'RAKSHA traffic alert for NH-45 northbound. ' + fm.map((h) => TIERS[tierOf(h)].name + ': ' + (TYPES[h.type]?.label || '').toLowerCase() + ' at kilometre ' + Math.round(h.km) + (h.unlit ? ', unlit' : '') + '. Keep below ' + TIERS[tierOf(h)].adv + ' kilometres per hour.').join(' ') + ' Drive safe.' : 'No hazards are on FM right now.';
+  $('fmplay').disabled = !fm.length;
+  $('feed').innerHTML = S.deliveries.slice(0, 8).map((d) => '<div><b>' + esc(d.plate) + '</b> got a ' + esc(TIERS[d.tier]?.name || '') + ' alert · ' + esc(TYPES[d.type]?.label || '') + ', ' + Number(d.dist).toFixed(1) + ' km before it · ' + time(d.at) + '</div>').join('') || '<div class="mute">Alerts reaching drivers show up here.</div>';
+}
+const chText = (h) => ['vms', 'app', 'fm'].filter((k) => h.ch?.[k]).map((k) => ({ vms: 'boards', app: 'phones', fm: 'FM' }[k])).join(' + ') || 'no channel';
+const time = (t) => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+let lastDetail = '';
+function renderDetail() {
+  const h = S.hazards.get(S.sel);
+  if (!h) { if (lastDetail !== 'none') { $('detail').innerHTML = '<p class="mute">Select a hazard to verify, tier and publish it.</p>'; lastDetail = 'none'; } return; }
+  const key = JSON.stringify(h) + S.readonly;
+  if (key === lastDetail) return; lastDetail = key;
+  const sg = suggest(h), t = tierOf(h), ch = h.ch || defCh(t);
+  const g = [...GANTRIES].reverse().find((x) => x.km < h.km) || GANTRIES[0];
+  const lines = boardLines(h, g.km);
+  $('detail').innerHTML =
+    '<div class="mute">km ' + Number(h.km).toFixed(1) + ' · reported ' + time(h.createdAt) + '</div><h2 style="font-size:26px;margin:4px 0 14px">' + esc(TYPES[h.type]?.label) + (h.unlit ? ' · unlit' : '') + '</h2>' +
+    '<div class="grid" style="gap:14px">' +
+    '<div><div class="mute" style="font-weight:700">Sources (' + (h.sources || []).length + ')</div>' + (h.sources || []).map((s) => '<div>✓ ' + esc(SRC[s.kind] || s.kind) + ' · ' + time(s.at) + '</div>').join('') + (isVerified(h) ? '' : '<div style="color:var(--war)">Only one driver report: confirm with toll staff, wait for a second report, or verify by hand.</div>') + '</div>' +
+    '<div><div class="mute" style="font-weight:700">Severity engine suggests ' + esc(TIERS[sg.tier].name) + ' (score ' + sg.score + ')</div><div class="mute">' + esc(sg.why.join(' · ')) + '</div>' +
+    '<div class="seg" style="margin-top:8px">' + ['auto', 'caution', 'warning', 'critical'].map((k) => '<button type="button" data-tier="' + k + '" aria-pressed="' + ((h.tier || 'auto') === k) + '" class="' + (k === 'auto' ? '' : 't-' + k) + '" style="' + (k === 'auto' ? '' : 'color:#1C1400') + '">' + (k === 'auto' ? 'Auto' : TIERS[k].name) + '</button>').join('') + '</div></div>' +
+    '<div class="checks grid" style="gap:6px"><div class="mute" style="font-weight:700">Send to</div>' + [['vms', 'VMS boards at toll gates'], ['app', 'Phones in the ' + TIERS[t].r + ' km geofence'], ['fm', 'FM broadcast near the plazas']].map(([k, l]) => '<label><input type="checkbox" data-ch="' + k + '"' + (ch[k] ? ' checked' : '') + '> ' + l + '</label>').join('') + '</div>' +
+    '<div class="mini"><div class="mute" style="font-weight:700;margin-bottom:6px">' + esc(g.name) + ' will show</div><div class="housing" style="padding:8px"><div class="led">' + lines.map((l) => '<div class="' + (l.ta ? 'ta' : '') + '" style="color:' + l.col + '">' + esc(l.text) + '</div>').join('') + '</div></div></div>' +
+    '<div class="row">' +
+    (h.status === 'reported' ? '<button type="button" data-act="verify">Verify by hand</button>' : '') +
+    (h.status !== 'live' ? '<button type="button" class="pri" data-act="publish"' + (h.status === 'reported' ? ' disabled' : '') + '>Publish alert</button>' : '<span class="st-live" style="font-weight:700">Live since ' + time(h.liveAt) + '</span>') +
+    (h.status !== 'cleared' ? '<button type="button" class="ghost" data-act="clear">Road is safe · clear</button>' : '') +
+    '<button type="button" class="danger" data-act="delete">Delete</button></div></div>';
+}
+$('hlist').addEventListener('click', (e) => { const b = e.target.closest('[data-h]'); if (!b) return; S.sel = b.dataset.h; lastDetail = ''; renderControl(); });
+$('detail').addEventListener('click', async (e) => {
+  const h0 = S.hazards.get(S.sel); if (!h0) return;
+  const h = structuredClone(h0);
+  const tb = e.target.closest('[data-tier]'), ab = e.target.closest('[data-act]');
+  if (tb) { const k = tb.dataset.tier; if (k === 'auto') delete h.tier; else h.tier = k; if (h.status !== 'live') h.ch = defCh(tierOf(h)); return saveHazard(h); }
+  if (!ab) return;
+  const a = ab.dataset.act;
+  if (a === 'verify') { h.manualVerify = true; h.status = 'verified'; return saveHazard(h); }
+  if (a === 'publish') { h.status = 'live'; h.liveAt = Date.now(); h.ch = h.ch || defCh(tierOf(h)); return saveHazard(h); }
+  if (a === 'clear') { h.status = 'cleared'; return saveHazard(h); }
+  if (a === 'delete') { S.sel = null; return del('hazards', h.id); }
+});
+$('detail').addEventListener('change', (e) => {
+  const k = e.target.dataset.ch; if (!k) return;
+  const h = structuredClone(S.hazards.get(S.sel)); h.ch = { ...(h.ch || defCh(tierOf(h))), [k]: e.target.checked }; saveHazard(h);
+});
+$('a-type').innerHTML = Object.entries(TYPES).map(([k, t]) => '<option value="' + k + '">' + esc(t.label) + '</option>').join('');
+$('addf').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const km = Math.min(59.5, Math.max(0.5, parseFloat($('a-km').value) || 20));
+  addReport($('a-type').value, km, $('a-unlit').checked, $('a-src').value);
+});
+async function addReport(type, km, unlit, kind) {
+  const near = [...S.hazards.values()].find((h) => h.status !== 'cleared' && h.type === type && Math.abs(h.km - km) <= 1.5);
+  if (near) {
+    const h = structuredClone(near);
+    h.sources = [...(h.sources || []), { kind, at: Date.now() }];
+    if (unlit) h.unlit = true;
+    settle(h); await saveHazard(h);
+    toast('Merged with the existing ' + (TYPES[type].label).toLowerCase() + ' at km ' + h.km.toFixed(1) + ' (' + h.sources.length + ' sources)');
+    S.sel = h.id; return h;
+  }
+  const h = settle({ id: newId('h'), type, km: Math.round(km * 10) / 10, unlit, sources: [{ kind, at: Date.now() }], createdAt: Date.now() });
+  await saveHazard(h); S.sel = h.id;
+  toast(h.status === 'live' ? 'Verified and live: boards and drivers updated' : h.status === 'verified' ? 'Verified · publish it from Control centre' : 'Report received · waiting for verification');
+  return h;
+}
+$('autopub').addEventListener('change', async (e) => {
+  S.config.autoPublish = e.target.checked;
+  put('config', 'main', { autoPublish: e.target.checked });
+});
+$('fmplay').addEventListener('click', () => speak($('fmtext').textContent, true));
+$('seed').addEventListener('click', async () => {
+  const now = Date.now(), m = 60000;
+  const seed = [
+    { type: 'construction', km: 17.5, unlit: true, sources: [{ kind: 'permit', at: now - 50 * m }, { kind: 'kiosk', at: now - 12 * m }], createdAt: now - 50 * m },
+    { type: 'crowd', km: 44, unlit: false, sources: [{ kind: 'police', at: now - 30 * m }], createdAt: now - 30 * m },
+    { type: 'construction', km: 55, unlit: false, sources: [{ kind: 'permit', at: now - 240 * m }], createdAt: now - 240 * m },
+    { type: 'debris', km: 29, unlit: true, sources: [{ kind: 'app', at: now - 3 * m }], createdAt: now - 3 * m }
+  ];
+  for (const s of seed) {
+    const h = { id: newId('h'), ...s };
+    h.status = isVerified(h) ? 'live' : 'reported';
+    if (h.status === 'live') { h.liveAt = now - 5 * m; h.ch = defCh(tierOf(h)); }
+    await saveHazard(h);
+  }
+  toast('Demo scenario loaded');
+});
+$('wipe').addEventListener('click', async () => {
+  const b = $('wipe');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Press again to clear all'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Clear everything'; }, 4000); return; }
+  b.dataset.sure = ''; b.textContent = 'Clearing…';
+  if (API) { try { await post({ op: 'wipe' }); } catch (er) { fail(er); } S.hazards.clear(); S.vehicles.clear(); S.deliveries = []; b.textContent = 'Clear everything'; S.sel = null; renderAll(); toast('Everything cleared'); return; }
+  for (const h of [...S.hazards.keys()]) await del('hazards', h);
+  for (const d of [...S.deliveries]) await del('deliveries', d.id);
+  for (const v of [...S.vehicles.keys()]) await del('vehicles', v);
+  b.textContent = 'Clear everything'; S.sel = null; toast('Everything cleared');
+});
+
+/* ---------- board ---------- */
+$('gsel').innerHTML = GANTRIES.map((g) => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
+try { const g = localStorage.getItem('raksha-gantry'); if (g && GANTRIES.some((x) => x.id === g)) S.gantry = g; } catch (e) {}
+$('gsel').value = S.gantry;
+$('gsel').addEventListener('change', (e) => { S.gantry = e.target.value; try { localStorage.setItem('raksha-gantry', S.gantry); } catch (er) {} rot = 0; renderBoard(); });
+$('fs').addEventListener('click', async () => { try { await $('boardwrap').requestFullscreen(); } catch (e) { toast('Full screen is blocked here: open the artifact in its own tab instead.'); } });
+let rot = 0, lastBoard = '';
+function renderBoard() {
+  const g = GANTRIES.find((x) => x.id === S.gantry);
+  const list = boardFor(g);
+  let lines, cap;
+  if (!list.length) { lines = [{ text: 'NH-45 · DRIVE SAFE', col: '#FFB000' }, { text: 'USE DIPPED BEAM AT NIGHT', col: '#FFB000' }, { text: 'இனிய பயணம்', col: '#FFB000', ta: true }]; cap = 'No live hazards within 25 km ahead · showing the idle message'; }
+  else { const h = list[rot % list.length]; lines = boardLines(h, g.km); cap = 'Showing ' + ((rot % list.length) + 1) + ' of ' + list.length + ' live hazard' + (list.length > 1 ? 's' : '') + ' ahead · ' + TIERS[tierOf(h)].name + ' · updates live'; }
+  const html = lines.map((l) => '<div class="' + (l.ta ? 'ta' : '') + '" style="color:' + l.col + ';text-shadow:0 0 12px ' + l.col + '88">' + esc(l.text) + '</div>').join('');
+  if (html !== lastBoard) { $('board').innerHTML = html; lastBoard = html; }
+  $('boardcap').textContent = cap;
+}
+setInterval(() => { rot++; if (view === 'board') renderBoard(); }, 6000);
+
+/* ---------- driver ---------- */
+const D = { km: 0, speed: 80, warp: 10, run: false, vis: 0, camX: 3.5, lastUi: 0, alerted: new Set(), cur: null, rtype: 'construction', last: 0, lastWrite: 0, writing: false };
+let vid = null, plate = '';
+try { vid = sessionStorage.getItem('raksha-vid'); plate = sessionStorage.getItem('raksha-plate') || ''; } catch (e) {}
+if (!vid) { vid = newId('v'); plate = 'TN 45 ' + 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(Math.random() * 23)] + 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(Math.random() * 23)] + ' ' + (1000 + Math.floor(Math.random() * 9000)); try { sessionStorage.setItem('raksha-vid', vid); sessionStorage.setItem('raksha-plate', plate); } catch (e) {} }
+$('plate').textContent = 'Simulated car ' + plate;
+$('rtypes').innerHTML = Object.entries(TYPES).map(([k, t]) => '<button type="button" data-rt="' + k + '" aria-pressed="' + (k === D.rtype) + '">' + esc(t.label) + '</button>').join('');
+$('rtypes').addEventListener('click', (e) => { const b = e.target.closest('[data-rt]'); if (!b) return; D.rtype = b.dataset.rt; for (const x of $('rtypes').children) x.setAttribute('aria-pressed', x.dataset.rt === D.rtype); });
+$('repf').addEventListener('submit', async (e) => { e.preventDefault(); await addReport(D.rtype, Math.min(59.5, D.km + 0.3), $('r-unlit').checked, 'app'); });
+$('speed').addEventListener('input', (e) => { D.speed = +e.target.value; driverUi(); });
+$('warp').addEventListener('change', (e) => { D.warp = +e.target.value; });
+let actx = null;
+$('go').addEventListener('click', () => {
+  D.run = !D.run; D.last = performance.now();
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (D.run && D.km >= LEN) restart();
+  pushVehicle(true); driverUi();
+});
+$('restart').addEventListener('click', () => { restart(); pushVehicle(true); driverUi(); });
+function restart() { D.km = 0; D.alerted.clear(); closeAlert(); }
+$('al-ok').addEventListener('click', closeAlert);
+$('al-slow').addEventListener('click', () => { if (D.cur) { D.speed = TIERS[tierOf(D.cur)].adv; $('speed').value = D.speed; } closeAlert(); driverUi(); });
+function closeAlert() { $('alert').classList.remove('on'); D.cur = null; }
+function beep(n) {
+  if (!actx) return;
+  for (let i = 0; i < n; i++) { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination); const t0 = actx.currentTime + i * 0.28; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22); o.start(t0); o.stop(t0 + 0.24); }
+}
+let tts = null;
+async function speak(text, force) {
+  if (!force && !$('voice').checked) return;
+  if (tts) { try { await tts.speak(text, { language: 'en' }); return; } catch (e) { if (e && e.code === 'not_granted') tts = null; else return; } }
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function fire(h, d) {
+  D.cur = h; const tier = tierOf(h), T = TIERS[tier];
+  const a = $('alert'); a.className = 'alert on ' + tier; a.style.color = '';
+  $('al-ic').style.color = T.col; $('al-tier').textContent = T.name.toUpperCase() + ' ALERT'; $('al-tier').style.color = T.col;
+  $('al-src').textContent = 'Verified by ' + [...new Set((h.sources || []).map((s) => SRC[s.kind]))].join(' + ');
+  $('al-t').textContent = (TYPES[h.type]?.label || '') + (h.unlit ? ' · unlit' : '') + ' ahead';
+  $('al-adv').textContent = 'Keep below ' + T.adv + ' km/h' + (tier === 'caution' ? '' : ' · ' + (TYPES[h.type]?.act || '').toLowerCase());
+  $('al-slow').textContent = 'Slow to ' + T.adv + ' km/h';
+  alertTick();
+  beep(tier === 'critical' ? 3 : 2);
+  speak(T.name + ' alert. ' + (h.unlit ? 'Unlit ' : '') + (TYPES[h.type]?.label || 'hazard').toLowerCase() + ' in ' + d.toFixed(1) + ' kilometres. Reduce speed to ' + T.adv + '.');
+  put('deliveries', vid + '_' + h.id + '_' + (h.liveAt || 0), { vid, plate, hid: h.id, type: h.type, tier, dist: Math.round(d * 10) / 10, at: Date.now() });
+  try { $('al-slow').focus({ preventScroll: true }); } catch (e) {}
+}
+function alertTick() {
+  if (!D.cur) return;
+  const h = S.hazards.get(D.cur.id) || D.cur, d = h.km - D.km;
+  $('al-d').textContent = Math.max(0, d).toFixed(1);
+  $('al-now').textContent = 'You are doing ' + D.speed + ' km/h';
+}
+function pushVehicle(force) {
+  const now = Date.now();
+  if (D.writing || (!force && now - D.lastWrite < 4000)) return;
+  D.writing = true; D.lastWrite = now;
+  Promise.resolve(put('vehicles', vid, { plate, km: Math.round(D.km * 100) / 100, speed: D.speed, run: D.run, at: now })).finally(() => { D.writing = false; });
+}
+function tick() {
+  const now = performance.now(), dt = Math.min(1, (now - D.last) / 1000); D.last = now;
+  if (D.run) {
+    const prev = D.km;
+    const near = liveOrAll().some((h) => { const d = h.km - D.km; return d > -0.05 && d < 0.5; }) || GANTRIES.some((g) => { const d = g.km - D.km; return d > 0 && d < 0.35; });
+    D.slow = near && D.warp > 3;
+    D.km = Math.min(LEN, D.km + D.speed * (D.slow ? 3 : D.warp) * dt / 3600);
+    for (const g of GANTRIES) if (prev < g.km && D.km >= g.km) { const l = boardFor(g); toast('Passed ' + g.name + ': board shows ' + (l.length ? boardLines(l[0], g.km)[0].text : 'DRIVE SAFE')); }
+    for (const h of liveList()) {
+      if (h.ch?.app === false) continue;
+      const d = h.km - D.km, key = h.id + '_' + (h.liveAt || 0);
+      if (d > 0 && d <= TIERS[tierOf(h)].r && !D.alerted.has(key)) { D.alerted.add(key); fire(h, d); }
+    }
+    if (D.cur && S.hazards.get(D.cur.id) && S.hazards.get(D.cur.id).km - D.km < -0.15) { toast('Hazard passed safely'); closeAlert(); }
+    if (D.km >= LEN) { D.run = false; toast('Trip complete · press Start driving to go again'); pushVehicle(true); }
+    pushVehicle(false);
+    alertTick();
+  }
+  if (view === 'driver') {
+    D.vis += (D.speed / 3.6) * Math.min(D.warp, 4) * dt * (D.run ? 1 : 0);
+    const merge = liveOrAll().find((h) => { const d = h.km - D.km; return d > -0.05 && d < 0.9; });
+    const target = merge ? -3.5 : 3.5;
+    D.camX += (target - D.camX) * Math.min(1, dt * 1.6);
+    drawScene();
+    if (now - D.lastUi > 250) { D.lastUi = now; driverUi(); }
+  }
+  requestAnimationFrame(tick);
+}
+const liveOrAll = () => [...S.hazards.values()].filter((h) => h.status !== 'cleared');
+
+/* ---------- dashcam scene ---------- */
+const STARS = Array.from({ length: 90 }, (_, i) => [((i * 7919) % 997) / 997, ((i * 104729) % 613) / 613 * 0.9, (i % 3) * 0.4 + 0.5]);
+const sctx = $('scene').getContext('2d');
+function drawScene() {
+  const cv = $('scene'), r = cv.getBoundingClientRect();
+  const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height)), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = sctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hz = H * 0.44, f = Math.min(W, H * 1.6) * 0.9, cam = 1.3, mid = W / 2, t = performance.now() / 1000;
+  const P = (x, y, z) => [mid + f * (x - D.camX) / z, hz + f * (cam - y) / z];
+  let g = c.createLinearGradient(0, 0, 0, hz);
+  g.addColorStop(0, '#020305'); g.addColorStop(1, '#141B25');
+  c.fillStyle = g; c.fillRect(0, 0, W, hz + 1);
+  for (const [sx, sy, sa] of STARS) { c.fillStyle = 'rgba(230,235,255,' + (sa * 0.6) + ')'; c.fillRect(sx * W, sy * hz, 1.2, 1.2); }
+  g = c.createRadialGradient(mid + W * 0.18, hz, 0, mid + W * 0.18, hz, W * 0.35);
+  g.addColorStop(0, 'rgba(255,150,60,.22)'); g.addColorStop(1, 'rgba(255,150,60,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, hz + 1);
+  c.beginPath(); c.moveTo(0, hz);
+  for (let x = 0; x <= W; x += 16) c.lineTo(x, hz - H * (0.018 + 0.014 * Math.sin(x * 0.011 + 0.7) + 0.009 * Math.sin(x * 0.037)));
+  c.lineTo(W, hz); c.closePath(); c.fillStyle = '#080A0D'; c.fill();
+  c.fillStyle = '#090A0B'; c.fillRect(0, hz, W, H - hz);
+  const poly = (pts, fill) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) c.lineTo(p[0], p[1]); c.closePath(); c.fillStyle = fill; c.fill(); };
+  poly([P(-16.5, 0, 2), P(-9.5, 0, 2), P(-9.5, 0, 4000), P(-16.5, 0, 4000)], '#151618');
+  poly([P(-7.5, 0, 2), P(7.5, 0, 2), P(7.5, 0, 4000), P(-7.5, 0, 4000)], '#1B1D20');
+  g = c.createRadialGradient(mid, H * 1.05, 0, mid, H * 1.05, H * 0.85);
+  g.addColorStop(0, 'rgba(255,244,214,.30)'); g.addColorStop(1, 'rgba(255,244,214,0)');
+  c.fillStyle = g; c.fillRect(0, hz, W, H - hz);
+  for (const ex of [-7.2, 7.2]) poly([P(ex - 0.12, 0, 2), P(ex + 0.12, 0, 2), P(ex + 0.12, 0, 4000), P(ex - 0.12, 0, 4000)], 'rgba(235,232,215,.75)');
+  const off = D.vis % 12;
+  for (let z = 2 + (12 - off); z < 400; z += 12) poly([P(-0.1, 0, z), P(0.1, 0, z), P(0.1, 0, z + 4), P(-0.1, 0, z + 4)], 'rgba(235,232,215,' + Math.max(0, 0.85 - z / 450) + ')');
+  const objs = [];
+  const pOff = D.vis % 50;
+  for (let z = 4 + (50 - pOff); z < 350; z += 50) for (const sx of [-9, 9]) objs.push({ z, draw: () => { const a = P(sx, 0, z), b = P(sx, 1, z); c.strokeStyle = 'rgba(200,200,200,' + Math.max(0, 0.7 - z / 400) + ')'; c.lineWidth = Math.max(1, f * 0.12 / z); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.fillStyle = sx < 0 ? '#FFB000' : '#F4F4F4'; const s = Math.max(1, f * 0.1 / z); c.fillRect(b[0] - s / 2, b[1], s, s * 1.4); } });
+  for (const gt of GANTRIES) {
+    const z = (gt.km - D.km) * 1000;
+    if (z < 6 || z > 2600) continue;
+    objs.push({ z, draw: () => drawGantry(c, P, z, gt) });
+  }
+  for (const h of liveOrAll()) {
+    const z0 = (h.km - D.km) * 1000;
+    if (z0 < -40 || z0 > 1800) continue;
+    const vis = (z) => h.unlit ? Math.max(0, Math.min(1, 1 - (z - 70) / 120)) : 1;
+    for (let k = 0; k < 14; k++) { const z = z0 - 130 + k * 10; if (z < 4) continue; objs.push({ z, draw: () => cone(c, P, 1.2 + k * 0.38, z, vis(z)) }); }
+    if (z0 > 4) objs.push({ z: z0, draw: () => barrier(c, P, z0, h, vis(z0), t) });
+    const zs = z0 - 220;
+    if (zs > 4) objs.push({ z: zs, draw: () => roadSign(c, P, zs, vis(zs)) });
+  }
+  for (let k = 0; k < 3; k++) {
+    const z = 900 - ((t * 70 + k * 300) % 900);
+    if (z < 5) continue;
+    objs.push({ z, draw: () => { for (const lx of [-12.4, -14.2]) { const p = P(lx, 0.7, z), s = Math.max(1.5, f * 0.22 / z); const gg = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], s * 5); gg.addColorStop(0, 'rgba(255,250,235,.95)'); gg.addColorStop(1, 'rgba(255,250,235,0)'); c.fillStyle = gg; c.fillRect(p[0] - s * 5, p[1] - s * 5, s * 10, s * 10); } } });
+  }
+  objs.sort((a, b) => b.z - a.z).forEach((o) => o.draw());
+  if (D.slow && D.run) { c.fillStyle = 'rgba(10,12,14,.6)'; c.font = '700 12px Overpass, sans-serif'; const tx = 'SLOW MOTION · APPROACHING'; const tw = c.measureText(tx).width; c.fillRect(W / 2 - tw / 2 - 10, H - 34, tw + 20, 24); c.fillStyle = '#F1F2EE'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tx, W / 2, H - 22); }
+  const zone = liveList().find((h) => { const d = h.km - D.km; return d > 0 && d <= TIERS[tierOf(h)].r && h.ch?.app !== false; });
+  if (zone) {
+    const col = tierOf(zone) === 'critical' ? '255,77,61' : tierOf(zone) === 'warning' ? '255,159,28' : '255,226,122';
+    const a = 0.34 + 0.14 * Math.sin(t * 5);
+    g = c.createRadialGradient(mid, H / 2, Math.min(W, H) * 0.35, mid, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(1, 'rgba(' + col + ',' + a + ')');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+}
+function cone(c, P, x, z, a) {
+  if (a <= 0.02) return;
+  const b1 = P(x - 0.2, 0, z), b2 = P(x + 0.2, 0, z), tp = P(x, 0.75, z);
+  if (b2[0] - b1[0] < 0.6) return;
+  c.globalAlpha = a;
+  c.beginPath(); c.moveTo(b1[0], b1[1]); c.lineTo(b2[0], b2[1]); c.lineTo(tp[0], tp[1]); c.closePath(); c.fillStyle = '#FF6A13'; c.fill();
+  const m1 = P(x - 0.12, 0.38, z), m2 = P(x + 0.12, 0.38, z), m3 = P(x + 0.08, 0.52, z), m4 = P(x - 0.08, 0.52, z);
+  c.beginPath(); c.moveTo(m1[0], m1[1]); c.lineTo(m2[0], m2[1]); c.lineTo(m3[0], m3[1]); c.lineTo(m4[0], m4[1]); c.closePath(); c.fillStyle = '#F4F4F4'; c.fill();
+  c.globalAlpha = 1;
+}
+function barrier(c, P, z, h, a, t) {
+  const tl = P(0.3, 1.1, z), br = P(7, 0.35, z), w = br[0] - tl[0], hh = br[1] - tl[1];
+  if (w < 2) return;
+  c.globalAlpha = Math.max(a, 0);
+  if (a > 0.02) {
+    c.fillStyle = '#F4F4F4'; c.fillRect(tl[0], tl[1], w, hh);
+    c.fillStyle = '#E3261B';
+    for (let i = 0; i < 8; i += 2) c.fillRect(tl[0] + w * i / 8, tl[1], w / 8, hh);
+    const leg = P(0.6, 0, z); c.fillStyle = '#555'; c.fillRect(tl[0] + w * 0.08, tl[1] + hh, Math.max(1, w * 0.02), leg[1] - tl[1] - hh); c.fillRect(tl[0] + w * 0.9, tl[1] + hh, Math.max(1, w * 0.02), leg[1] - tl[1] - hh);
+  }
+  c.globalAlpha = 1;
+  if (!h.unlit && Math.sin(t * 7) > 0) for (const lx of [0.5, 3.6, 6.8]) {
+    const p = P(lx, 1.3, z), s = Math.max(2, w * 0.025);
+    const gg = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], s * 4); gg.addColorStop(0, 'rgba(255,190,40,1)'); gg.addColorStop(1, 'rgba(255,190,40,0)');
+    c.fillStyle = gg; c.fillRect(p[0] - s * 4, p[1] - s * 4, s * 8, s * 8);
+  }
+}
+function roadSign(c, P, z, a) {
+  if (a <= 0.02) return;
+  const p0 = P(9, 0, z), p1 = P(9, 2.6, z), s = (p0[1] - p1[1]) * 0.42;
+  if (s < 2) return;
+  c.globalAlpha = a;
+  c.strokeStyle = '#777'; c.lineWidth = Math.max(1, s * 0.08); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+  c.beginPath(); c.moveTo(p1[0], p1[1] - s); c.lineTo(p1[0] - s * 0.6, p1[1] + s * 0.05); c.lineTo(p1[0] + s * 0.6, p1[1] + s * 0.05); c.closePath();
+  c.fillStyle = '#F4F4F4'; c.fill(); c.strokeStyle = '#E3261B'; c.lineWidth = Math.max(1, s * 0.12); c.stroke();
+  c.fillStyle = '#111'; c.font = '800 ' + Math.round(s * 0.55) + 'px Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', p1[0], p1[1] - s * 0.33);
+  c.globalAlpha = 1;
+}
+function drawGantry(c, P, z, gt) {
+  const l0 = P(-9, 0, z), l1 = P(-9, 7.4, z), r0 = P(9, 0, z);
+  const pw = Math.max(1.5, r0[0] - l0[0]) * 0.022;
+  c.fillStyle = '#3A4047';
+  c.fillRect(l0[0] - pw / 2, l1[1], pw, l0[1] - l1[1]);
+  c.fillRect(r0[0] - pw / 2, l1[1], pw, l0[1] - l1[1]);
+  const bm = P(-9, 7.4, z), bm2 = P(9, 7.1, z); c.fillRect(bm[0], bm[1], bm2[0] - bm[0], Math.max(1, bm2[1] - bm[1]));
+  const a = P(-6.2, 7.1, z), b = P(6.2, 4.6, z), w = b[0] - a[0], h = b[1] - a[1];
+  c.fillStyle = '#2A2F35'; c.fillRect(a[0] - w * 0.015, a[1] - h * 0.04, w * 1.03, h * 1.08);
+  c.fillStyle = '#040404'; c.fillRect(a[0], a[1], w, h);
+  const list = boardFor(gt);
+  const lines = (list.length ? boardLines(list[Math.floor(rot) % list.length], gt.km) : [{ text: 'NH-45 · DRIVE SAFE', col: '#FFB000' }, { text: 'USE DIPPED BEAM', col: '#FFB000' }, { text: 'AT NIGHT', col: '#FFB000' }]).slice(0, 3);
+  if (h < 6) { c.fillStyle = 'rgba(255,176,0,.7)'; c.fillRect(a[0] + w * 0.1, a[1] + h * 0.3, w * 0.8, h * 0.4); return; }
+  const fs = h / 4.2;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '900 ' + fs.toFixed(1) + 'px Doto, "Space Mono", monospace';
+  c.shadowBlur = fs * 0.6;
+  lines.forEach((ln, i) => { c.fillStyle = ln.col; c.shadowColor = ln.col; c.fillText(ln.text, a[0] + w / 2, a[1] + h * (0.22 + i * 0.28), w * 0.94); });
+  c.shadowBlur = 0;
+}
+let lastDraw = 0;
+function driverUi() {
+  $('spd').textContent = D.speed; $('speedv').textContent = D.speed; $('pos').textContent = 'km ' + D.km.toFixed(1);
+  $('go').textContent = D.run ? 'Pause' : D.km >= LEN ? 'Drive again' : D.km > 0 ? 'Resume driving' : 'Start driving';
+  const ahead = liveList().filter((h) => h.km > D.km).sort((a, b) => a.km - b.km);
+  const zone = ahead.find((h) => h.km - D.km <= TIERS[tierOf(h)].r);
+  const ws = $('warnspeed');
+  if (zone && D.speed > TIERS[tierOf(zone)].adv) { ws.classList.add('on'); ws.textContent = 'Too fast for this zone: slow to ' + TIERS[tierOf(zone)].adv + ' km/h'; } else ws.classList.remove('on');
+  const g = GANTRIES.find((x) => x.km > D.km);
+  const h = ahead[0];
+  $('ahead').innerHTML = '<div class="mute" style="font-weight:700">Next on your route</div>' +
+    (h ? '<div class="row" style="margin-top:6px"><span class="chip t-' + tierOf(h) + '">' + esc(TIERS[tierOf(h)].name.toUpperCase()) + '</span><b>' + esc(TYPES[h.type]?.label) + '</b><span class="mute" style="margin-left:auto">' + (h.km - D.km).toFixed(1) + ' km</span></div>' : '<div style="margin-top:6px">No live hazards ahead</div>') +
+    (g ? '<div class="mute" style="margin-top:6px">VMS board: ' + esc(g.name) + ' in ' + (g.km - D.km).toFixed(1) + ' km</div>' : '');
+  const n = performance.now();
+  if (n - lastDraw > 250) { lastDraw = n; drawMap($('map-d'), vid); }
+}
+
+/* ---------- toasts, routing ---------- */
+function toast(msg) { const d = document.createElement('div'); d.textContent = msg; $('toast').appendChild(d); setTimeout(() => d.remove(), 5000); }
+let view = 'control';
+function route() {
+  const h = location.hash.slice(1);
+  view = ['control', 'board', 'driver', 'how'].includes(h) ? h : 'control';
+  for (const s of document.querySelectorAll('section.view')) s.classList.toggle('on', s.id === 'v-' + view);
+  for (const a of document.querySelectorAll('nav a')) a.setAttribute('aria-current', a.getAttribute('href') === '#' + view ? 'page' : 'false');
+  renderAll();
+}
+function renderAll() {
+  if (view === 'control') renderControl();
+  else if (view === 'board') renderBoard();
+  else if (view === 'driver') driverUi();
+}
+addEventListener('hashchange', route);
+const ro = new ResizeObserver(() => renderAll()); ro.observe(document.body);
+setInterval(() => { if (view === 'control') renderControl(); }, 5000);
+
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ km: D.km, speed: D.speed, warp: D.warp, rtype: D.rtype }));
+const boot = (d) => { if (d && typeof d.km === 'number') { D.km = d.km; D.speed = d.speed || 80; D.warp = d.warp || 10; D.rtype = d.rtype || D.rtype; $('speed').value = D.speed; $('warp').value = String(D.warp); } };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+
+$('autopub').checked = !!S.config.autoPublish;
+route();
+D.last = performance.now(); requestAnimationFrame(tick);
+connect();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "raksha-vms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RAKSHA-VMS working model: night-time hazard alerts on toll-gate VMS boards and driver phones",
+  "engines": { "node": ">=18" }
+}
